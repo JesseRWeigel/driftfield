@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091310">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2307100d'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23b9d69d' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23e5bd77'/%3E%3C/svg%3E">
+  <title>Driftfield | Generative ambient sound</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f2f0df;
+      --muted: #a9b7a9;
+      --line: rgba(225, 238, 209, 0.16);
+      --glass: rgba(10, 24, 19, 0.66);
+      --moss: #b9d69d;
+      --amber: #e5bd77;
+      --blue: #8bbdc5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 68% 16%, rgba(60, 102, 79, 0.24), transparent 31rem),
+        radial-gradient(circle at 12% 85%, rgba(107, 81, 48, 0.17), transparent 32rem),
+        #07100d;
+      color: var(--ink);
+      font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+      letter-spacing: 0.01em;
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E");
+      content: "";
+      opacity: 0.24;
+      pointer-events: none;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    main {
+      display: grid;
+      width: min(1180px, calc(100% - 32px));
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 28px 0;
+      grid-template-columns: minmax(0, 1.5fr) minmax(290px, 0.75fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .field {
+      position: relative;
+      min-height: calc(100vh - 56px);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: rgba(5, 15, 12, 0.6);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.32);
+      isolation: isolate;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .field-copy {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      min-height: 100%;
+      padding: clamp(28px, 5vw, 68px);
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .eyebrow,
+    .label,
+    .loop-name {
+      color: var(--moss);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      max-width: 720px;
+      margin: 16px 0 14px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(4rem, 10vw, 8.5rem);
+      font-weight: 400;
+      letter-spacing: -0.07em;
+      line-height: 0.82;
+      text-wrap: balance;
+    }
+
+    .lede {
+      max-width: 470px;
+      margin: 0;
+      color: var(--muted);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.04rem, 2vw, 1.32rem);
+      line-height: 1.55;
+    }
+
+    .coordinates {
+      display: flex;
+      margin-top: 56px;
+      color: rgba(233, 240, 221, 0.55);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      gap: 24px;
+      text-transform: uppercase;
+    }
+
+    .panel {
+      display: flex;
+      min-height: calc(100vh - 56px);
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: var(--glass);
+      backdrop-filter: blur(22px);
+      flex-direction: column;
+    }
+
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.75rem;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64736a;
+      box-shadow: 0 0 0 5px rgba(100, 115, 106, 0.08);
+      transition: background 400ms ease, box-shadow 400ms ease;
+    }
+
+    body[data-playing="true"] .status-dot {
+      background: #bcd89f;
+      box-shadow: 0 0 0 5px rgba(188, 216, 159, 0.1), 0 0 18px rgba(188, 216, 159, 0.7);
+    }
+
+    .time {
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      font-size: 0.8rem;
+    }
+
+    .control {
+      display: grid;
+      width: 100%;
+      aspect-ratio: 1;
+      max-width: 220px;
+      margin: clamp(34px, 7vh, 72px) auto;
+      border: 1px solid rgba(220, 238, 202, 0.25);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 42% 32%, rgba(208, 225, 188, 0.15), transparent 26%),
+        rgba(11, 26, 20, 0.86);
+      box-shadow:
+        inset 0 0 45px rgba(170, 201, 142, 0.05),
+        0 15px 60px rgba(0, 0, 0, 0.3);
+      color: var(--ink);
+      cursor: pointer;
+      place-items: center;
+      transition: border 300ms ease, box-shadow 300ms ease, transform 150ms ease;
+    }
+
+    .control:hover {
+      border-color: rgba(220, 238, 202, 0.55);
+      box-shadow:
+        inset 0 0 55px rgba(170, 201, 142, 0.1),
+        0 15px 70px rgba(0, 0, 0, 0.36);
+    }
+
+    .control:active {
+      transform: scale(0.98);
+    }
+
+    .control:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 5px;
+    }
+
+    .control-word {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.2rem;
+      letter-spacing: 0.04em;
+    }
+
+    .control-hint {
+      display: block;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .sliders {
+      display: grid;
+      padding: 20px 0 24px;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      gap: 20px;
+    }
+
+    .slider-head {
+      display: flex;
+      margin-bottom: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .value {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 2px;
+      margin: 0;
+      border-radius: 4px;
+      appearance: none;
+      background: linear-gradient(90deg, var(--moss) var(--fill, 50%), rgba(220, 238, 202, 0.14) var(--fill, 50%));
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: 14px;
+      height: 14px;
+      border: 3px solid #0d1b16;
+      border-radius: 50%;
+      appearance: none;
+      background: var(--ink);
+      box-shadow: 0 0 0 1px rgba(220, 238, 202, 0.36);
+    }
+
+    .loops {
+      display: grid;
+      margin-top: 24px;
+      gap: 15px;
+    }
+
+    .loop {
+      display: grid;
+      grid-template-columns: 52px 1fr 34px;
+      gap: 9px;
+      align-items: center;
+    }
+
+    .loop-name {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 0.58rem;
+      letter-spacing: 0.12em;
+      text-overflow: ellipsis;
+    }
+
+    .loop-track {
+      position: relative;
+      height: 2px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: rgba(220, 238, 202, 0.12);
+    }
+
+    .loop-progress {
+      position: absolute;
+      inset: 0;
+      background: var(--loop-color, var(--moss));
+      opacity: 0.75;
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+
+    .loop-period {
+      color: rgba(225, 235, 216, 0.44);
+      font-size: 0.58rem;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .footnote {
+      margin: auto 0 0;
+      padding-top: 28px;
+      color: rgba(225, 235, 216, 0.5);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 0.78rem;
+      line-height: 1.5;
+    }
+
+    .footnote strong {
+      color: rgba(225, 235, 216, 0.78);
+      font-weight: 400;
+    }
+
+    #verification-result {
+      position: fixed;
+      z-index: 20;
+      right: 12px;
+      bottom: 12px;
+      max-width: min(700px, calc(100vw - 24px));
+      max-height: 40vh;
+      overflow: auto;
+      padding: 12px;
+      border: 1px solid var(--line);
+      background: #07100d;
+      color: var(--moss);
+      font: 12px/1.4 monospace;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 800px) {
+      main {
+        width: min(100% - 20px, 620px);
+        padding: 10px 0;
+        grid-template-columns: 1fr;
+      }
+
+      .field,
+      .panel {
+        min-height: auto;
+        border-radius: 22px;
+      }
+
+      .field {
+        height: min(72vh, 650px);
+      }
+
+      .panel {
+        padding: 24px;
+      }
+
+      .control {
+        max-width: 190px;
+        margin: 34px auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body data-playing="false">
+  <main>
+    <section class="field" aria-labelledby="title">
+      <canvas id="field-canvas" aria-hidden="true"></canvas>
+      <div class="field-copy">
+        <div>
+          <div class="eyebrow">A continuous sound environment</div>
+          <h1 id="title">Drift<br>field</h1>
+          <p class="lede">Four tones travel on mismatched clocks. Their crossings compose a landscape that never returns to the same place.</p>
+        </div>
+        <div class="coordinates" aria-hidden="true">
+          <span>Mode 02 / D Dorian</span>
+          <span id="event-count">000 events</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel" aria-label="Sound controls">
+      <div class="panel-top">
+        <div class="status" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="status-text">Field dormant</span>
+        </div>
+        <span class="time" id="elapsed">00:00</span>
+      </div>
+
+      <button class="control" id="play" type="button" aria-pressed="false">
+        <span>
+          <span class="control-word">Enter field</span>
+          <span class="control-hint">Spacebar</span>
+        </span>
+      </button>
+
+      <div class="sliders">
+        <label>
+          <span class="slider-head">
+            <span class="label">Activity</span>
+            <output class="value" id="density-value">52%</output>
+          </span>
+          <input id="density" type="range" min="20" max="86" value="52" aria-label="Musical activity">
+        </label>
+        <label>
+          <span class="slider-head">
+            <span class="label">Haze</span>
+            <output class="value" id="haze-value">64%</output>
+          </span>
+          <input id="haze" type="range" min="20" max="92" value="64" aria-label="Reverb haze">
+        </label>
+      </div>
+
+      <div class="loops" id="loops" aria-label="Independent tape-loop clocks"></div>
+
+      <p class="footnote"><strong>Headphones recommended.</strong><br>Every sound is synthesized here. No recordings or network resources are used.</p>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const MODE_NAME = "D Dorian";
+      const MODE_SEMITONES = Object.freeze([0, 2, 3, 5, 7, 9, 10]);
+      const ROOT_FREQUENCY = 146.832;
+      const ANTI_REPEAT_WINDOW = 60;
+      const SCHEDULE_AHEAD = 0.35;
+      const SCHEDULER_TICK = 80;
+      const VERIFY_MODE = new URLSearchParams(location.search).has("verify");
+      const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const LAYERS = Object.freeze([
+        { name: "silt", period: 7.31, wave: "sine", octave: -1, chance: 0.58, color: "#b9d69d", duration: [8, 15], pan: -0.48 },
+        { name: "reed", period: 11.17, wave: "triangle", octave: 0, chance: 0.48, color: "#8bbdc5", duration: [11, 20], pan: 0.34 },
+        { name: "loam", period: 13.73, wave: "sine", octave: 0, chance: 0.42, color: "#e5bd77", duration: [14, 25], pan: -0.14 },
+        { name: "air", period: 17.89, wave: "triangle", octave: 1, chance: 0.36, color: "#c7b5d4", duration: [17, 29], pan: 0.56 }
+      ]);
+
+      const els = {
+        body: document.body,
+        canvas: document.querySelector("#field-canvas"),
+        play: document.querySelector("#play"),
+        status: document.querySelector("#status-text"),
+        elapsed: document.querySelector("#elapsed"),
+        density: document.querySelector("#density"),
+        densityValue: document.querySelector("#density-value"),
+        haze: document.querySelector("#haze"),
+        hazeValue: document.querySelector("#haze-value"),
+        loops: document.querySelector("#loops"),
+        eventCount: document.querySelector("#event-count")
+      };
+
+      let audio = null;
+      let scheduler = null;
+      let playing = false;
+      let starting = false;
+      let startWallTime = 0;
+      let eventCount = 0;
+      let eventSerial = 0;
+      let layerClocks = [];
+      let recentSignatures = new Map();
+      let eventAudit = [];
+      const activeVoices = new Set();
+      const pulses = [];
+
+      function entropySeed() {
+        const words = new Uint32Array(4);
+        crypto.getRandomValues(words);
+        return words.reduce((seed, word, index) => (seed ^ ((word << index) | (word >>> (32 - index || 32)))) >>> 0, 0x6d2b79f5);
+      }
+
+      function makeRng(seed) {
+        let state = seed >>> 0 || 0x9e3779b9;
+        return {
+          next() {
+            state += 0x6d2b79f5;
+            let value = state;
+            value = Math.imul(value ^ value >>> 15, value | 1);
+            value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+            return ((value ^ value >>> 14) >>> 0) / 4294967296;
+          },
+          range(min, max) {
+            return min + (max - min) * this.next();
+          },
+          integer(max) {
+            return Math.floor(this.next() * max);
+          }
+        };
+      }
+
+      const rng = makeRng(entropySeed());
+
+      function makeImpulse(context, seconds = 5.6) {
+        const frameCount = Math.floor(context.sampleRate * seconds);
+        const impulse = context.createBuffer(2, frameCount, context.sampleRate);
+        const impulseRng = makeRng(entropySeed());
+        for (let channel = 0; channel < impulse.numberOfChannels; channel += 1) {
+          const data = impulse.getChannelData(channel);
+          for (let frame = 0; frame < frameCount; frame += 1) {
+            const position = frame / frameCount;
+            const decay = Math.pow(1 - position, 3.1);
+            const earlyReflection = frame < context.sampleRate * 0.12 ? 0.32 : 0;
+            data[frame] = (impulseRng.next() * 2 - 1) * decay * (0.68 + earlyReflection);
+          }
+        }
+        return impulse;
+      }
+
+      function createAudioGraph() {
+        const AudioEngine = window.AudioContext || window.webkitAudioContext;
+        if (!AudioEngine) {
+          throw new Error("This browser does not provide Web Audio.");
+        }
+
+        const context = new AudioEngine({ latencyHint: "playback" });
+        const input = context.createGain();
+        const dry = context.createGain();
+        const wet = context.createGain();
+        const convolver = context.createConvolver();
+        const reverbTone = context.createBiquadFilter();
+        const compressor = context.createDynamicsCompressor();
+        const master = context.createGain();
+
+        convolver.buffer = makeImpulse(context);
+        reverbTone.type = "lowpass";
+        reverbTone.frequency.value = 3400;
+        reverbTone.Q.value = 0.3;
+        dry.gain.value = 0.62;
+        wet.gain.value = Number(els.haze.value) / 100;
+        master.gain.value = 0.0001;
+        compressor.threshold.value = -18;
+        compressor.knee.value = 16;
+        compressor.ratio.value = 3;
+        compressor.attack.value = 0.08;
+        compressor.release.value = 0.9;
+
+        input.connect(dry).connect(master);
+        input.connect(convolver).connect(reverbTone).connect(wet).connect(master);
+        master.connect(compressor).connect(context.destination);
+
+        return { context, input, dry, wet, convolver, compressor, master };
+      }
+
+      function frequencyFor(degree, octave) {
+        const semitones = MODE_SEMITONES[degree] + octave * 12;
+        return ROOT_FREQUENCY * Math.pow(2, semitones / 12);
+      }
+
+      function radicalInverse(index) {
+        let value = Math.max(0, Math.floor(index)) + 1;
+        let result = 0;
+        let fraction = 0.5;
+        while (value > 0) {
+          result += (value % 2) * fraction;
+          value = Math.floor(value / 2);
+          fraction *= 0.5;
+        }
+        return result;
+      }
+
+      function chronologyDrift(when, serial) {
+        const minute = Math.floor(when / 60);
+        const minuteMarker = (radicalInverse(minute) - 0.5) * 1.6;
+        const eventMarker = (((serial + 1) * 0.618033988749895) % 1) * 0.018;
+        return minuteMarker + eventMarker;
+      }
+
+      function pruneSignatures(now) {
+        for (const [signature, at] of recentSignatures) {
+          if (now - at > ANTI_REPEAT_WINDOW) {
+            recentSignatures.delete(signature);
+          }
+        }
+      }
+
+      function chooseEvent(layer, when) {
+        pruneSignatures(when);
+        for (let attempt = 0; attempt < 24; attempt += 1) {
+          const degree = rng.integer(MODE_SEMITONES.length);
+          const octaveShift = rng.next() > 0.82 ? 1 : 0;
+          const durationBand = rng.integer(4);
+          const velocityBand = rng.integer(4);
+          const signature = [layer.name, degree, octaveShift, durationBand, velocityBand].join(":");
+          if (!recentSignatures.has(signature)) {
+            recentSignatures.set(signature, when);
+            return {
+              degree,
+              octave: layer.octave + octaveShift,
+              duration: layer.duration[0] + (layer.duration[1] - layer.duration[0]) * ((durationBand + rng.next()) / 4),
+              velocity: 0.028 + ((velocityBand + rng.next()) / 4) * 0.052,
+              signature
+            };
+          }
+        }
+        return null;
+      }
+
+      function spawnNote(layer, when, opening = false) {
+        if (!audio || audio.context.state === "closed") {
+          return;
+        }
+
+        const event = chooseEvent(layer, when);
+        if (!event) {
+          return;
+        }
+
+        const context = audio.context;
+        const oscillator = context.createOscillator();
+        const shimmer = context.createOscillator();
+        const shimmerGain = context.createGain();
+        const envelope = context.createGain();
+        const tone = context.createBiquadFilter();
+        const panner = context.createStereoPanner();
+        const drift = context.createOscillator();
+        const driftDepth = context.createGain();
+        const end = when + event.duration;
+        const fadeIn = Math.min(4.5, event.duration * 0.32);
+        const peak = opening ? event.velocity * 0.72 : event.velocity;
+        const serial = eventSerial;
+        const chronologyCents = chronologyDrift(when, serial);
+        eventSerial += 1;
+
+        oscillator.type = layer.wave;
+        oscillator.frequency.value = frequencyFor(event.degree, event.octave);
+        oscillator.detune.value = rng.range(-7, 7) + chronologyCents;
+
+        shimmer.type = "sine";
+        shimmer.frequency.value = oscillator.frequency.value * 2.002;
+        shimmer.detune.value = rng.range(-4, 4);
+        shimmerGain.gain.value = layer.name === "air" ? 0.18 : 0.08;
+
+        drift.type = "sine";
+        drift.frequency.value = rng.range(0.006, 0.028);
+        driftDepth.gain.value = rng.range(2.5, 9.5);
+        drift.connect(driftDepth);
+        driftDepth.connect(oscillator.detune);
+        driftDepth.connect(shimmer.detune);
+
+        tone.type = "lowpass";
+        tone.frequency.value = rng.range(900, 2600) / Math.max(1, event.octave + 1);
+        tone.Q.value = rng.range(0.2, 0.8);
+        panner.pan.value = Math.max(-0.85, Math.min(0.85, layer.pan + rng.range(-0.18, 0.18)));
+
+        envelope.gain.setValueAtTime(0.0001, when);
+        envelope.gain.exponentialRampToValueAtTime(peak, when + fadeIn);
+        envelope.gain.setValueAtTime(peak, Math.max(when + fadeIn, end - fadeIn));
+        envelope.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        oscillator.connect(envelope);
+        shimmer.connect(shimmerGain).connect(envelope);
+        envelope.connect(tone).connect(panner).connect(audio.input);
+
+        oscillator.start(when);
+        shimmer.start(when);
+        drift.start(when);
+        oscillator.stop(end + 0.08);
+        shimmer.stop(end + 0.08);
+        drift.stop(end + 0.08);
+
+        const voice = { oscillator, shimmer, drift, signature: event.signature, end };
+        activeVoices.add(voice);
+        oscillator.addEventListener("ended", () => activeVoices.delete(voice), { once: true });
+
+        const renderSignature = [
+          layer.name,
+          event.degree,
+          event.octave,
+          event.duration.toFixed(6),
+          event.velocity.toFixed(6),
+          when.toFixed(6),
+          chronologyCents.toFixed(9)
+        ].join(":");
+        eventAudit.push({
+          when,
+          minute: Math.floor(when / 60),
+          renderSignature
+        });
+        if (eventAudit.length > 1024) {
+          eventAudit = eventAudit.slice(-768);
+        }
+
+        eventCount += 1;
+        els.eventCount.textContent = `${String(eventCount).padStart(3, "0")} events`;
+        pulses.push({
+          born: performance.now(),
+          life: 7500 + event.duration * 180,
+          x: 0.22 + rng.next() * 0.58,
+          y: 0.18 + rng.next() * 0.64,
+          color: layer.color,
+          size: 16 + event.velocity * 410
+        });
+      }
+
+      function schedule() {
+        if (!playing || !audio) {
+          return;
+        }
+        const horizon = audio.context.currentTime + SCHEDULE_AHEAD;
+        const activity = Number(els.density.value) / 100;
+        for (const clock of layerClocks) {
+          while (clock.next <= horizon) {
+            const adjustedChance = Math.min(0.93, clock.layer.chance * (0.62 + activity));
+            if (rng.next() < adjustedChance) {
+              spawnNote(clock.layer, clock.next);
+            }
+            clock.last = clock.next;
+            const flutter = rng.range(0.988, 1.012);
+            clock.next += clock.layer.period * flutter;
+          }
+        }
+      }
+
+      async function startSound() {
+        if (playing || starting) {
+          return;
+        }
+        starting = true;
+        els.play.disabled = true;
+        els.status.textContent = "Waking field";
+        try {
+          audio = createAudioGraph();
+          await audio.context.resume();
+          const now = audio.context.currentTime;
+          layerClocks = LAYERS.map((layer, index) => ({
+            layer,
+            last: now,
+            next: now + 0.08 + index * 0.22
+          }));
+          recentSignatures = new Map();
+          eventAudit = [];
+          eventSerial = 0;
+          eventCount = 0;
+          startWallTime = performance.now();
+          playing = true;
+          els.body.dataset.playing = "true";
+          els.play.setAttribute("aria-pressed", "true");
+          els.play.querySelector(".control-word").textContent = "Leave field";
+          els.status.textContent = "Field resonating";
+
+          audio.master.gain.cancelScheduledValues(now);
+          audio.master.gain.setValueAtTime(0.0001, now);
+          audio.master.gain.exponentialRampToValueAtTime(0.7, now + 2.8);
+
+          LAYERS.forEach((layer, index) => spawnNote(layer, now + 0.06 + index * 0.19, true));
+          schedule();
+          scheduler = window.setInterval(schedule, SCHEDULER_TICK);
+        } catch (error) {
+          console.error(error);
+          els.status.textContent = error.message || "Audio could not start";
+          if (audio && audio.context.state !== "closed") {
+            await audio.context.close();
+          }
+          audio = null;
+        } finally {
+          starting = false;
+          els.play.disabled = false;
+        }
+      }
+
+      async function stopSound() {
+        if (!playing || !audio) {
+          return;
+        }
+        playing = false;
+        window.clearInterval(scheduler);
+        scheduler = null;
+        const graph = audio;
+        const now = graph.context.currentTime;
+        graph.master.gain.cancelScheduledValues(now);
+        graph.master.gain.setValueAtTime(Math.max(0.0001, graph.master.gain.value), now);
+        graph.master.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+        els.body.dataset.playing = "false";
+        els.play.setAttribute("aria-pressed", "false");
+        els.play.querySelector(".control-word").textContent = "Enter field";
+        els.status.textContent = "Field settling";
+        await new Promise(resolve => window.setTimeout(resolve, 760));
+        if (graph.context.state !== "closed") {
+          await graph.context.close();
+        }
+        if (audio === graph) {
+          audio = null;
+          activeVoices.clear();
+          els.status.textContent = "Field dormant";
+        }
+      }
+
+      function toggleSound() {
+        return playing ? stopSound() : startSound();
+      }
+
+      function buildLoopDisplay() {
+        for (const layer of LAYERS) {
+          const row = document.createElement("div");
+          row.className = "loop";
+          row.innerHTML = `
+            <span class="loop-name">${layer.name}</span>
+            <span class="loop-track"><span class="loop-progress" data-layer="${layer.name}" style="--loop-color: ${layer.color}"></span></span>
+            <span class="loop-period">${layer.period.toFixed(2)}s</span>
+          `;
+          els.loops.append(row);
+        }
+      }
+
+      function updateRange(input, output) {
+        const percent = ((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100;
+        input.style.setProperty("--fill", `${percent}%`);
+        output.value = `${input.value}%`;
+      }
+
+      function updateHaze() {
+        updateRange(els.haze, els.hazeValue);
+        if (audio) {
+          audio.wet.gain.setTargetAtTime(Number(els.haze.value) / 100, audio.context.currentTime, 0.4);
+        }
+      }
+
+      const canvasContext = els.canvas.getContext("2d");
+      let canvasWidth = 0;
+      let canvasHeight = 0;
+      let deviceScale = 1;
+      const motes = Array.from({ length: reduceMotion ? 25 : 70 }, (_, index) => ({
+        x: rng.next(),
+        y: rng.next(),
+        radius: rng.range(0.4, 1.8),
+        phase: rng.range(0, Math.PI * 2),
+        speed: rng.range(0.00004, 0.00013),
+        lane: index % 4
+      }));
+
+      function resizeCanvas() {
+        const bounds = els.canvas.getBoundingClientRect();
+        deviceScale = Math.min(2, window.devicePixelRatio || 1);
+        canvasWidth = Math.max(1, Math.round(bounds.width));
+        canvasHeight = Math.max(1, Math.round(bounds.height));
+        els.canvas.width = Math.round(canvasWidth * deviceScale);
+        els.canvas.height = Math.round(canvasHeight * deviceScale);
+        canvasContext.setTransform(deviceScale, 0, 0, deviceScale, 0, 0);
+      }
+
+      function drawField(now) {
+        canvasContext.clearRect(0, 0, canvasWidth, canvasHeight);
+
+        const wash = canvasContext.createRadialGradient(
+          canvasWidth * 0.54, canvasHeight * 0.45, 0,
+          canvasWidth * 0.54, canvasHeight * 0.45, Math.max(canvasWidth, canvasHeight) * 0.72
+        );
+        const energy = playing ? 0.22 : 0.1;
+        wash.addColorStop(0, `rgba(115, 155, 116, ${energy})`);
+        wash.addColorStop(0.42, "rgba(35, 76, 63, 0.12)");
+        wash.addColorStop(1, "rgba(4, 13, 10, 0)");
+        canvasContext.fillStyle = wash;
+        canvasContext.fillRect(0, 0, canvasWidth, canvasHeight);
+
+        for (const mote of motes) {
+          const drift = Math.sin(mote.phase + now * mote.speed) * 18;
+          const x = mote.x * canvasWidth + drift;
+          const y = (mote.y * canvasHeight + now * mote.speed * (mote.lane + 1) * 0.8) % canvasHeight;
+          const alpha = 0.16 + (Math.sin(mote.phase + now * 0.0003) + 1) * 0.08;
+          canvasContext.beginPath();
+          canvasContext.arc(x, y, mote.radius, 0, Math.PI * 2);
+          canvasContext.fillStyle = `rgba(222, 231, 205, ${alpha})`;
+          canvasContext.fill();
+        }
+
+        for (let index = pulses.length - 1; index >= 0; index -= 1) {
+          const pulse = pulses[index];
+          const age = now - pulse.born;
+          if (age > pulse.life) {
+            pulses.splice(index, 1);
+            continue;
+          }
+          const progress = age / pulse.life;
+          const radius = pulse.size + progress * Math.min(canvasWidth, canvasHeight) * 0.32;
+          const alpha = Math.sin(progress * Math.PI) * 0.24;
+          const gradient = canvasContext.createRadialGradient(
+            pulse.x * canvasWidth, pulse.y * canvasHeight, 0,
+            pulse.x * canvasWidth, pulse.y * canvasHeight, radius
+          );
+          gradient.addColorStop(0, `${pulse.color}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`);
+          gradient.addColorStop(1, `${pulse.color}00`);
+          canvasContext.fillStyle = gradient;
+          canvasContext.fillRect(
+            pulse.x * canvasWidth - radius,
+            pulse.y * canvasHeight - radius,
+            radius * 2,
+            radius * 2
+          );
+        }
+
+        if (playing) {
+          const elapsedSeconds = (now - startWallTime) / 1000;
+          const minutes = Math.floor(elapsedSeconds / 60);
+          const seconds = Math.floor(elapsedSeconds % 60);
+          els.elapsed.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+          for (const layer of LAYERS) {
+            const progress = (elapsedSeconds % layer.period) / layer.period;
+            const bar = document.querySelector(`[data-layer="${layer.name}"]`);
+            bar.style.transform = `scaleX(${progress})`;
+          }
+        }
+
+        window.requestAnimationFrame(drawField);
+      }
+
+      function diagnostics() {
+        const renderSignatures = eventAudit.map(event => event.renderSignature);
+        const clockHorizon = layerClocks.length
+          ? Math.min(...layerClocks.map(clock => clock.last))
+          : 0;
+        return {
+          title: "driftfield",
+          mode: MODE_NAME,
+          modeSteps: [...MODE_SEMITONES],
+          playing,
+          audioState: audio ? audio.context.state : "absent",
+          sampleRate: audio ? audio.context.sampleRate : 0,
+          impulseChannels: audio && audio.convolver.buffer ? audio.convolver.buffer.numberOfChannels : 0,
+          impulseSeconds: audio && audio.convolver.buffer ? Number(audio.convolver.buffer.duration.toFixed(1)) : 0,
+          loopPeriods: LAYERS.map(layer => layer.period),
+          activeVoices: activeVoices.size,
+          eventCount,
+          antiRepeatWindow: ANTI_REPEAT_WINDOW,
+          recentUniqueEvents: recentSignatures.size,
+          renderedEventsAudited: eventAudit.length,
+          duplicateRenderedEvents: renderSignatures.length - new Set(renderSignatures).size,
+          auditedMinutes: new Set(eventAudit.map(event => event.minute)).size,
+          clockHorizon: Number(clockHorizon.toFixed(1)),
+          chronologyMarkers: [0, 1, 2].map(minute => Number(chronologyDrift(minute * 60, 0).toFixed(6))),
+          externalResources: performance.getEntriesByType("resource").filter(entry => !entry.name.startsWith("data:")).length
+        };
+      }
+
+      async function runBrowserVerification() {
+        const result = document.createElement("pre");
+        result.id = "verification-result";
+        result.textContent = "RUNNING driftfield browser verification";
+        document.body.append(result);
+        try {
+          els.density.value = "86";
+          updateRange(els.density, els.densityValue);
+          await startSound();
+          await new Promise(resolve => window.setTimeout(resolve, 900));
+          const report = diagnostics();
+          const checks = {
+            pageLoaded: document.querySelector("h1").textContent.includes("Drift"),
+            audioRunning: report.audioState === "running",
+            generatedStereoImpulse: report.impulseChannels === 2 && report.impulseSeconds >= 5,
+            independentTapeClocks: report.loopPeriods.length === 4 && new Set(report.loopPeriods).size === 4,
+            layeredVoices: report.activeVoices >= 4 && report.eventCount >= 4,
+            fixedMode: report.mode === "D Dorian" && report.modeSteps.join(",") === "0,2,3,5,7,9,10",
+            antiRepeatWindow: report.antiRepeatWindow === 60 && report.recentUniqueEvents >= 4,
+            offlinePage: report.externalResources === 0
+          };
+          const failures = Object.entries(checks).filter(([, passed]) => !passed).map(([name]) => name);
+          if (failures.length) {
+            throw new Error(`Failed checks: ${failures.join(", ")}`);
+          }
+          result.textContent = `PASS driftfield browser verification\n${JSON.stringify({ checks, report }, null, 2)}`;
+        } catch (error) {
+          result.textContent = `FAIL driftfield browser verification\n${error.stack || error.message}`;
+        }
+      }
+
+      buildLoopDisplay();
+      updateRange(els.density, els.densityValue);
+      updateHaze();
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
+      els.play.addEventListener("click", toggleSound);
+      els.density.addEventListener("input", () => updateRange(els.density, els.densityValue));
+      els.haze.addEventListener("input", updateHaze);
+      window.addEventListener("keydown", event => {
+        if (event.code === "Space" && !event.repeat && !["INPUT", "BUTTON"].includes(document.activeElement.tagName)) {
+          event.preventDefault();
+          toggleSound();
+        }
+      });
+      window.addEventListener("pagehide", () => {
+        if (audio && audio.context.state !== "closed") {
+          audio.context.close();
+        }
+      });
+      window.requestAnimationFrame(drawField);
+
+      window.__driftfield = Object.freeze({
+        diagnostics,
+        start: startSound,
+        stop: stopSound,
+        version: "1.0.0"
+      });
+
+      if (VERIFY_MODE) {
+        runBrowserVerification();
+      }
+    })();
+  </script>
+</body>
+</html>

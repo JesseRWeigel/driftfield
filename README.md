@@ -2,7 +2,7 @@
 
 A single self-contained web page that generates endless non-repeating ambient music with Web Audio: layered oscillator voices in a fixed mode, slow LFO drift, a convolution reverb from a generated impulse response, and probabilistic note events on a Eno-style tape-loop timing scheme. No samples, no network calls, no repeat after the first minute.
 
-Catalog task: `ART-034`. Part of [thousand](../../README.md).
+Catalog task: `ART-034`. Part of [thousand](https://github.com/JesseRWeigel/722-things-to-build).
 
 **[Listen to it live](https://jesserweigel.github.io/driftfield/)**
 

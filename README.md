@@ -4,6 +4,8 @@ A single self-contained web page that generates endless non-repeating ambient mu
 
 Catalog task: `ART-034`. Part of [thousand](../../README.md).
 
+**[Listen to it live](https://jesserweigel.github.io/driftfield/)**
+
 ## What this is
 
 Driftfield is an endless generative ambient instrument contained in one HTML file. Four
